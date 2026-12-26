@@ -16,6 +16,7 @@ button{background:var(--acc);color:var(--bg);font-weight:600;cursor:pointer}
 .sm{width:auto;margin:0;padding:2px 9px;background:none;color:var(--acc)}
 .r{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
 .big{font-size:2rem;font-weight:700}.mut{color:var(--mut);font-size:.9rem}.al{width:6em;margin:0 0 0 8px;padding:2px 6px}.bad{color:var(--bad)}
+summary{cursor:pointer}#help{margin:0 0 12px;padding:10px;background:var(--card);border-radius:8px}input,select,button{min-height:44px}.sm,.al{min-height:36px}
 </style><style>
 :root:root{--h:165;--bg:hsl(var(--h) 25% 94%);--card:#fff;--ink:hsl(var(--h) 30% 14%);--mut:hsl(var(--h) 12% 38%);--line:hsl(var(--h) 18% 80%);--acc:hsl(var(--h) 70% 27%)}
 @media(prefers-color-scheme:dark){:root:root:not([data-theme=light]){--bg:hsl(var(--h) 22% 9%);--card:hsl(var(--h) 20% 14%);--ink:hsl(var(--h) 20% 92%);--mut:hsl(var(--h) 12% 68%);--line:hsl(var(--h) 16% 27%);--acc:hsl(var(--h) 65% 70%)}}
@@ -25,11 +26,18 @@ button{background:var(--acc);color:var(--bg);font-weight:600;cursor:pointer}
 <meta name="theme-color" content="#14322c">
 </head><body><main>
 <select id="month" aria-label="Month"></select>
+<details id="help"><summary><b>❓ How to use this app</b></summary><ol>
+<li><b>Start:</b> choose “Money I already have” and enter your bank balance, then your cash.</li>
+<li><b>Got paid?</b> Choose “I received money”.</li>
+<li><b>Plan:</b> type an amount in the + ₹ box beside an envelope. An envelope is money kept aside for one purpose.</li>
+<li><b>Bought something?</b> Choose “I spent money”, pick the envelope and save.</li>
+<li><b>Mistake?</b> Scroll to Entries and tap Edit or Delete.</li></ol>
+<p class="mut">Your entries stay on this device. Keep a backup (at the bottom of the page).</p></details>
 <div id="sum"></div>
 <div id="edit">
 <h2>Add an entry</h2>
 <select id="type" aria-label="Type">
-<option value="spend">Spending</option><option value="income">Income</option><option value="open">Opening balance</option><option value="bill">Fixed bill</option><option value="invest">Investment</option><option value="transfer">Bank / cash transfer</option><option value="move">Move between envelopes (includes setting limits)</option>
+<option value="spend">🛒 I spent money</option><option value="income">💰 I received money</option><option value="open">🏁 Money I already have</option><option value="bill">🧾 I paid a monthly bill</option><option value="invest">📈 I invested money</option><option value="transfer">🔁 Bank ↔ cash</option><option value="move">✉️ Move money between envelopes</option>
 </select>
 <input id="amt" type="number" inputmode="decimal" min="0" step="any" placeholder="Amount (₹)">
 <select id="acc" aria-label="Account"><option>Bank</option><option>Cash</option></select>
@@ -66,6 +74,9 @@ try{const s=localStorage.getItem(KEY);if(s)db=JSON.parse(s)}catch(e){readFail=tr
 const keys=()=>Object.keys(db.months).sort();cur=keys().at(-1);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const rs=p=>(p<0?'−₹':'₹')+(Math.abs(p)/100).toLocaleString('en-IN');
+function ic(n){if(/^\p{Extended_Pictographic}/u.test(n.split(': ').pop()))return '';
+ const l=n.split(': ').pop().toLowerCase();
+ return [['grocer','🛒'],['eat','🍽️'],['food','🍽️'],['fruit','🍎'],['milk','🥛'],['transit','🛵'],['travel','🚌'],['buffer','🛟'],['family','👪'],['emergency','🚑'],['rent','🏠'],['necess','🧺'],['reserved','🔒'],['shop','🛍️'],['recharge','📱'],['health','💊'],['saving','🐷']].find(x=>l.includes(x[0]))?.[1]||'✉️'}
 function calc(){
  const t={Bank:0,Cash:0,env:{},sum:{}};
  for(const k of keys()){if(k>cur)break;
@@ -91,16 +102,16 @@ function render(){
  +(ro?'<p class="mut">This past month is locked. <button class="sm" data-unlock>Unlock to edit</button></p>':'');
  let group='';
  $('envs').innerHTML=t.names.slice().sort().map(n=>{const [g,s]=n.split(': '),v=t.env[n]||0;let h='';
-  if(s&&g!==group){group=g;h=row('<b>'+esc(g)+'</b>','<b>'+rs(t.names.filter(x=>x.startsWith(g+': ')).reduce((a,x)=>a+(t.env[x]||0),0))+'</b>')}
-  return h+row(esc(s||n),rs(v)+(ro?'':` <input class="al" data-al="${esc(n)}" type="number" min="0" step="any" placeholder="+ ₹" aria-label="Add to ${esc(n)}">`)+(!ro&&!v&&db.months[cur].envs.includes(n)?` <button class="sm" data-rm="${esc(n)}">Remove</button>`:''),v<0?'bad':'')}).join('');
- const opts=first=>`<option value="">${first}</option>`+t.names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  if(s&&g!==group){group=g;h=row('<b>'+ic(g)+' '+esc(g)+'</b>','<b>'+rs(t.names.filter(x=>x.startsWith(g+': ')).reduce((a,x)=>a+(t.env[x]||0),0))+'</b>')}
+  return h+row(ic(n)+' '+esc(s||n),rs(v)+(ro?'':` <input class="al" data-al="${esc(n)}" type="number" min="0" step="any" placeholder="+ ₹" aria-label="Add to ${esc(n)}">`)+(!ro&&!v&&db.months[cur].envs.includes(n)?` <button class="sm" data-rm="${esc(n)}">Remove</button>`:''),v<0?'bad':'')}).join('');
+ const opts=first=>`<option value="">${first}</option>`+t.names.map(n=>`<option value="${esc(n)}">${ic(n)} ${esc(n)}</option>`).join('');
  const a=$('env').value,b=$('to').value,type=$('type').value;
  $('env').innerHTML=opts(type==='move'?'From: Unallocated':'Envelope: Unallocated');$('to').innerHTML=opts('To: Unallocated');
  $('env').value=a;$('to').value=b;
  $('env').hidden=!['spend','move'].includes(type);$('to').hidden=type!=='move';$('acc').hidden=type==='move';
  $('acc').options[0].text=type==='transfer'?'From Bank to Cash':'Bank';$('acc').options[1].text=type==='transfer'?'From Cash to Bank':'Cash';
  $('acc').options[0].value='Bank';$('acc').options[1].value='Cash';
- $('list').innerHTML=db.months[cur].entries.map((e,i)=>({e,i})).sort((x,y)=>(y.e.w||'').localeCompare(x.e.w||'')||y.i-x.i).map(({e,i})=>row(esc(fmt(e)+', '+(e.t==='move'?(e.env||'Unallocated')+' to '+(e.to||'Unallocated'):e.t+', '+e.acc+(e.env?', '+e.env:''))+(e.note?', '+e.note:'')),rs(e.a)+(ro?'':` <button class="sm" data-edit="${i}">Edit</button> <button class="sm" data-del="${i}">${armed===i?'Confirm':'Delete'}</button>`))).join('')||'<p class="mut">No entries yet. Start with your opening Bank and Cash balances.</p>';
+ $('list').innerHTML=db.months[cur].entries.map((e,i)=>({e,i})).sort((x,y)=>(y.e.w||'').localeCompare(x.e.w||'')||y.i-x.i).map(({e,i})=>row(esc(fmt(e)+', '+(e.t==='move'?(e.env||'Unallocated')+' to '+(e.to||'Unallocated'):({spend:'🛒 Spent',income:'💰 Received',open:'🏁 Starting money',bill:'🧾 Bill',invest:'📈 Invested',transfer:'🔁 Transfer from'})[e.t]+', '+e.acc+(e.env?', '+e.env:''))+(e.note?', '+e.note:'')),rs(e.a)+(ro?'':` <button class="sm" data-edit="${i}">Edit</button> <button class="sm" data-del="${i}">${armed===i?'Confirm':'Delete'}</button>`))).join('')||'<p class="mut">No entries yet. Start with your opening Bank and Cash balances.</p>';
 }
 function save(cover){
  const type=$('type').value,a=Math.round($('amt').value*100),env=$('env').value,to=$('to').value,m=db.months[cur].entries,old=editing===null?null:m[editing];
@@ -147,4 +158,6 @@ function paint(){const r=document.documentElement,m=th.m||base;r.style.setProper
 $('hue').value=th.h;$('mode').value=th.m;paint();
 $('hue').onchange=$('mode').onchange=()=>{th={h:$('hue').value,m:$('mode').value};paint();try{localStorage.setItem('budget-theme',JSON.stringify(th))}catch(e){}};
 </script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');navigator.storage?.persist?.();</script>
+<script>const h=$('help');try{h.open=localStorage.getItem('budget-help')!=='closed'}catch(e){h.open=true}
+h.ontoggle=()=>{try{localStorage.setItem('budget-help',h.open?'open':'closed')}catch(e){}};</script>
 </body></html>
