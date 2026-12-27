@@ -1,163 +1,133 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>My budget envelopes</title>
-<meta name="claude:search" content="A personal monthly budget app using envelope budgeting. You record income, bills and spending, move money between envelopes, and see bank and cash balances month by month.">
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f3ede4">
+<title>My Budget</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png">
 <style>
-:root{--bg:#eef3f1;--card:#fff;--ink:#14322c;--mut:#557069;--line:#c5d5d0;--acc:#0f6b57;--bad:#a82d3f;color-scheme:light}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1c19;--card:#172a25;--ink:#e3efeb;--mut:#9ab5ad;--line:#2d463f;--acc:#5fd0b2;--bad:#ff8b9a;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#0f1c19;--card:#172a25;--ink:#e3efeb;--mut:#9ab5ad;--line:#2d463f;--acc:#5fd0b2;--bad:#ff8b9a;color-scheme:dark}
-:root{box-sizing:border-box;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}*{box-sizing:inherit}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
-main{max-width:560px;margin:auto;padding:14px}
-h2{font-size:1.05rem;margin:22px 0 8px}
-input,select,button,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:9px;width:100%;margin-bottom:8px}
-button{background:var(--acc);color:var(--bg);font-weight:600;cursor:pointer}
-.sm{width:auto;margin:0;padding:2px 9px;background:none;color:var(--acc)}
-.r{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
-.big{font-size:2rem;font-weight:700}.mut{color:var(--mut);font-size:.9rem}.al{width:6em;margin:0 0 0 8px;padding:2px 6px}.bad{color:var(--bad)}
-summary{cursor:pointer}#help{margin:0 0 12px;padding:10px;background:var(--card);border-radius:8px}input,select,button{min-height:44px}.sm,.al{min-height:36px}
-</style><style>
-:root:root{--h:165;--bg:hsl(var(--h) 25% 94%);--card:#fff;--ink:hsl(var(--h) 30% 14%);--mut:hsl(var(--h) 12% 38%);--line:hsl(var(--h) 18% 80%);--acc:hsl(var(--h) 70% 27%)}
-@media(prefers-color-scheme:dark){:root:root:not([data-theme=light]){--bg:hsl(var(--h) 22% 9%);--card:hsl(var(--h) 20% 14%);--ink:hsl(var(--h) 20% 92%);--mut:hsl(var(--h) 12% 68%);--line:hsl(var(--h) 16% 27%);--acc:hsl(var(--h) 65% 70%)}}
-:root:root[data-theme=dark]{--bg:hsl(var(--h) 22% 9%);--card:hsl(var(--h) 20% 14%);--ink:hsl(var(--h) 20% 92%);--mut:hsl(var(--h) 12% 68%);--line:hsl(var(--h) 16% 27%);--acc:hsl(var(--h) 65% 70%)}
-</style><link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png">
-<meta name="theme-color" content="#14322c">
-</head><body><main>
-<select id="month" aria-label="Month"></select>
-<details id="help"><summary><b>❓ How to use this app</b></summary><ol>
-<li><b>Start:</b> choose “Money I already have” and enter your bank balance, then your cash.</li>
-<li><b>Got paid?</b> Choose “I received money”.</li>
-<li><b>Plan:</b> type an amount in the + ₹ box beside an envelope. An envelope is money kept aside for one purpose.</li>
-<li><b>Bought something?</b> Choose “I spent money”, pick the envelope and save.</li>
-<li><b>Mistake?</b> Scroll to Entries and tap Edit or Delete.</li></ol>
-<p class="mut">Your entries stay on this device. Keep a backup (at the bottom of the page).</p></details>
-<div id="sum"></div>
-<div id="edit">
-<h2>Add an entry</h2>
-<select id="type" aria-label="Type">
-<option value="spend">🛒 I spent money</option><option value="income">💰 I received money</option><option value="open">🏁 Money I already have</option><option value="bill">🧾 I paid a monthly bill</option><option value="invest">📈 I invested money</option><option value="transfer">🔁 Bank ↔ cash</option><option value="move">✉️ Move money between envelopes</option>
-</select>
-<input id="amt" type="number" inputmode="decimal" min="0" step="any" placeholder="Amount (₹)">
-<select id="acc" aria-label="Account"><option>Bank</option><option>Cash</option></select>
-<select id="env" aria-label="Envelope"></select>
-<select id="to" aria-label="Move to"></select>
-<label class="mut">Date and time of transaction<input id="when" type="datetime-local"></label>
-<input id="note" placeholder="Note (optional)">
-<div id="msg" class="bad" role="status"></div>
-<button id="save">Save entry</button>
-<button id="cancel" hidden>Cancel editing</button>
-</div>
-<h2>Envelopes</h2><div id="envs"></div>
-<div id="edit2"><input id="newenv" placeholder="New envelope, e.g. Necessities: Milk"><button id="addenv">Add envelope</button></div>
-<h2>Entries</h2><div id="list"></div>
-<h2>Months and backup</h2>
-<input id="newm" type="month" aria-label="New month"><button id="addm">Add this month</button>
-<button id="exp">Show backup text</button>
-<textarea id="bk" rows="3" placeholder="Copy this text to keep a backup, or paste a backup here"></textarea>
-<button id="imp">Restore from pasted text</button>
-<h2>Theme</h2>
-<select id="hue" aria-label="Colour"><option value="165">Green</option><option value="215">Blue</option><option value="270">Purple</option><option value="340">Rose</option><option value="30">Orange</option></select>
-<select id="mode" aria-label="Light or dark"><option value="">Match my device</option><option value="light">Light</option><option value="dark">Dark</option></select>
-</main><script>
-const $=i=>document.getElementById(i),KEY='budget-v1';
-const BASE=['Necessities: Groceries','Necessities: Eating out','Necessities: Fruits','Transit','Buffer','Reserved: Family','Reserved: Emergency fund'];
-const now=new Date(),thisM=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
-let editing=null;
-const pad=n=>String(n).padStart(2,'0'),nowStr=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())};
-const stamp=()=>cur===thisM?nowStr():cur+'-01T00:00';
-const fmt=e=>e.w?new Date(e.w).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):e.d;
-function stopEdit(){editing=null;$('amt').value=$('note').value=$('when').value=$('msg').textContent='';$('save').textContent='Save entry';$('cancel').hidden=true}
-let db={months:{[thisM]:{envs:BASE.slice(),entries:[]}}},cur,unlocked=false,armed,readFail=false;
-try{const s=localStorage.getItem(KEY);if(s)db=JSON.parse(s)}catch(e){readFail=true}
-const keys=()=>Object.keys(db.months).sort();cur=keys().at(-1);
+:root{--h:28;--s:30%;--bg:hsl(var(--h) var(--s) 93%);--paper:hsl(var(--h) var(--s) 98%);--kraft:hsl(34 38% 83%);--note:hsl(95 20% 74%);--ink:#33271f;--line:hsl(var(--h) 20% 60% /.4);--acc:hsl(var(--h) 38% 32%);--on:#fff;--bad:#a52d2d;box-sizing:border-box;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+:root.dark{--bg:hsl(var(--h) 14% 10%);--paper:hsl(var(--h) 14% 16%);--kraft:hsl(30 18% 22%);--note:hsl(95 14% 23%);--ink:#f0e8df;--acc:hsl(var(--h) 40% 72%);--on:#201812;--bad:#ff9a9a;color-scheme:dark}
+*{box-sizing:inherit}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+@media(max-width:600px){html{font-size:18px}body{font-size:1rem}}
+main,header{max-width:560px;margin:auto;padding:12px}header{display:flex;justify-content:space-between;align-items:center}
+button,input,select{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px;min-height:44px;max-width:100%}
+input,select,.wide{width:100%;margin:4px 0}.go,#plus{background:var(--acc);color:var(--on);font-weight:700}
+.ic{width:44px;border-radius:50%}#plus{position:fixed;right:18px;bottom:0;margin-bottom:calc(18px + env(safe-area-inset-bottom));width:62px;height:62px;border-radius:50%;font-size:2rem}
+.card{position:relative;background:var(--kraft);border-radius:8px 8px 14px 14px;padding:26px 14px 12px;margin:22px 0;box-shadow:3px 4px 0 hsl(30 30% 35% /.3)}
+.card::before{content:"";position:absolute;top:-14px;left:12px;width:34px;height:34px;border-radius:50%;background:#af7b5b}
+.note{background:var(--note)}.note::before{left:10px;right:10px;width:auto;height:24px;border-radius:0;background:repeating-linear-gradient(90deg,transparent 0 9px,#d9c48f 9px 16px,transparent 16px 27px)}
+.note::after{content:"🌿";position:absolute;right:8px;top:6px;font-size:1.8rem}.lined{background:var(--paper)}
+.r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.al{width:5.5em}.big{font-size:2rem;font-weight:700}.bad{color:var(--bad)}small{opacity:.75}
+dialog{width:min(94vw,500px);max-height:92vh;overflow:auto;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px}dialog::backdrop{background:#0008}
+#calc{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+</style></head><body>
+<header><button class="ic" data-open="menu" aria-label="Menu">☰</button><b id="title"></b><button class="ic" data-open="guide" aria-label="How to use">?</button></header>
+<main id="main"></main><button id="plus" aria-label="Add entry">+</button>
+<dialog id="guide"><h3>How to use</h3><ol><li>Tap <b>+</b> to record money. Start with “Money I already have”.</li><li>Type an amount in the + ₹ box beside an envelope to set money aside.</li><li>Use ⋮ to move or remove an envelope.</li><li>Past months and backup are in ☰.</li></ol><button class="wide" data-close>Close</button></dialog>
+<dialog id="menu"><h3>Months</h3><div id="months"></div>
+<h3>Currency</h3><select id="curr"><option>₹</option><option>$</option><option>€</option><option>£</option><option>¥</option><option>AED </option></select><small>Changes the symbol only; amounts are not converted.</small>
+<h3>Look</h3><select id="hue"><option value="28,30%">Coffee</option><option value="40,12%">Stone</option><option value="110,18%">Sage</option><option value="215,35%">Blue</option><option value="340,35%">Rose</option></select><select id="mode"><option value="">Match my device</option><option value="light">Light</option><option value="dark">Dark</option></select>
+<h3>Backup</h3><input id="pw" type="password" placeholder="Backup password (4+ characters)"><button class="wide" id="exp">Save locked backup file</button><label>Restore from a file<input id="file" type="file"></label><small>A forgotten password cannot be recovered.</small><div id="bmsg" role="status"></div><button class="wide" data-close>Close</button></dialog>
+<dialog id="add"><h3 id="atitle"></h3>
+<select id="type"><option value="spend">🛒 I spent money</option><option value="income">💰 I received money</option><option value="bill">🧾 I paid a monthly bill</option><option value="invest">📈 I invested</option><option value="open">🏁 Money I already have</option><option value="transfer">🔁 Bank ↔ cash</option><option value="move">✉️ Move between envelopes</option></select>
+<div style="display:flex;gap:6px;align-items:center"><input id="amt" inputmode="decimal" placeholder="Amount"><button class="ic" id="ctog" aria-label="Calculator">🧮</button></div><div id="calc" hidden></div>
+<select id="acc"></select>
+<div id="from"><select id="g1" aria-label="Envelope group"></select><select id="s1" aria-label="Envelope"></select></div>
+<div id="dest"><small>Move to</small><select id="g2" aria-label="To group"></select><select id="s2" aria-label="To envelope"></select></div>
+<label>Date<input id="date" type="date"></label><label>Time<input id="time" type="time"></label>
+<input id="memo" placeholder="Note (optional)"><div id="msg" class="bad" role="status"></div>
+<button class="wide go" id="save">Save</button><button class="wide" data-close>Cancel</button></dialog>
+<dialog id="more"><h3 id="mname"></h3><label>Allocate under<select id="mg"></select></label><label>Order of its main group<select id="mk"></select></label><button class="wide go" id="mok">Save</button><button class="wide" id="mrm">Remove envelope</button><div id="mmsg" class="bad"></div><button class="wide" data-close>Close</button></dialog>
+<script>
+const $=i=>document.getElementById(i),KEY='budget-v1',KINDS=['Fixed','Reserved','Monthly budget','Buffer'];
+const pad=n=>String(n).padStart(2,'0'),day=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const NOW=day().slice(0,7),mname=k=>new Date(k+'-01T00:00').toLocaleDateString('en-IN',{month:'short',year:'numeric'});
+let db={months:{}},bad=false,view=NOW,unlocked=false,edit=null,armed,target;
+try{const raw=localStorage.getItem(KEY);if(raw){db=JSON.parse(raw);if(!localStorage.getItem(KEY+'-old'))localStorage.setItem(KEY+'-old',raw)}}catch(e){bad=true}
+const keys=()=>Object.keys(db.months).sort();
+function ensure(k){if(db.months[k])return db.months[k];const p=keys().filter(x=>x<k).at(-1)||keys()[0];
+ return db.months[k]={envs:p?db.months[p].envs.slice():['Necessities: Groceries','Necessities: Eating out','Necessities: Fruits','Transit','Buffer','Reserved: Family','Reserved: Emergency fund'],entries:[]}}
+function init(){db.group??={};db.kind??={};db.currency??='₹';ensure(NOW)}
+function persist(){if(bad)return alert('Saved data could not be read, so nothing is being saved.');try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Could not save. Make a backup now.')}}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-const rs=p=>(p<0?'−₹':'₹')+(Math.abs(p)/100).toLocaleString('en-IN');
-function ic(n){if(/^\p{Extended_Pictographic}/u.test(n.split(': ').pop()))return '';
- const l=n.split(': ').pop().toLowerCase();
- return [['grocer','🛒'],['eat','🍽️'],['food','🍽️'],['fruit','🍎'],['milk','🥛'],['transit','🛵'],['travel','🚌'],['buffer','🛟'],['family','👪'],['emergency','🚑'],['rent','🏠'],['necess','🧺'],['reserved','🔒'],['shop','🛍️'],['recharge','📱'],['health','💊'],['saving','🐷']].find(x=>l.includes(x[0]))?.[1]||'✉️'}
-function calc(){
- const t={Bank:0,Cash:0,env:{},sum:{}};
- for(const k of keys()){if(k>cur)break;
-  for(const e of db.months[k].entries){
-   const a=e.a,add=(n,v)=>{if(n)t.env[n]=(t.env[n]||0)+v};
-   if(e.t==='move'){add(e.env,-a);add(e.to,a);continue}
-   if(e.t==='transfer'){t[e.acc]-=a;t[e.acc==='Bank'?'Cash':'Bank']+=a;continue}
-   const inc=e.t==='income'||e.t==='open';t[e.acc]+=inc?a:-a;
-   if(e.t==='spend')add(e.env,-a);
-   if(k===cur){const g=e.t==='spend'&&String(e.env).startsWith('Reserved')?'reserved':e.t;t.sum[g]=(t.sum[g]||0)+a}
-  }}
- t.names=[...new Set([...db.months[cur].envs,...Object.keys(t.env).filter(n=>t.env[n])])];
- t.free=t.Bank+t.Cash-t.names.reduce((s,n)=>s+(t.env[n]||0),0);
- return t}
-function persist(){if(readFail)return;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){$('msg').textContent='Could not save on this device. Copy a backup now.'}}
-const row=(a,b,c='')=>`<div class="r ${c}"><span>${a}</span><span>${b}</span></div>`;
-function render(){
- const t=calc(),ro=cur!==keys().at(-1)&&!unlocked;
- $('month').innerHTML=keys().map(k=>`<option ${k===cur?'selected':''}>${k}</option>`).join('');
- $('edit').hidden=$('edit2').hidden=ro;
- $('sum').innerHTML=`<div class="big">${rs(t.Bank+t.Cash)}</div>`+row('Bank',rs(t.Bank))+row('Cash',rs(t.Cash))+row('Unallocated',rs(t.free),t.free<0?'bad':'')
- +[['income','Income'],['bill','Fixed bills'],['spend','Spending'],['reserved','Paid from reserved'],['invest','Investments']].map(([k,l])=>row(l+' this month',rs(t.sum[k]||0),'mut')).join('')
- +(ro?'<p class="mut">This past month is locked. <button class="sm" data-unlock>Unlock to edit</button></p>':'');
- let group='';
- $('envs').innerHTML=t.names.slice().sort().map(n=>{const [g,s]=n.split(': '),v=t.env[n]||0;let h='';
-  if(s&&g!==group){group=g;h=row('<b>'+ic(g)+' '+esc(g)+'</b>','<b>'+rs(t.names.filter(x=>x.startsWith(g+': ')).reduce((a,x)=>a+(t.env[x]||0),0))+'</b>')}
-  return h+row(ic(n)+' '+esc(s||n),rs(v)+(ro?'':` <input class="al" data-al="${esc(n)}" type="number" min="0" step="any" placeholder="+ ₹" aria-label="Add to ${esc(n)}">`)+(!ro&&!v&&db.months[cur].envs.includes(n)?` <button class="sm" data-rm="${esc(n)}">Remove</button>`:''),v<0?'bad':'')}).join('');
- const opts=first=>`<option value="">${first}</option>`+t.names.map(n=>`<option value="${esc(n)}">${ic(n)} ${esc(n)}</option>`).join('');
- const a=$('env').value,b=$('to').value,type=$('type').value;
- $('env').innerHTML=opts(type==='move'?'From: Unallocated':'Envelope: Unallocated');$('to').innerHTML=opts('To: Unallocated');
- $('env').value=a;$('to').value=b;
- $('env').hidden=!['spend','move'].includes(type);$('to').hidden=type!=='move';$('acc').hidden=type==='move';
- $('acc').options[0].text=type==='transfer'?'From Bank to Cash':'Bank';$('acc').options[1].text=type==='transfer'?'From Cash to Bank':'Cash';
- $('acc').options[0].value='Bank';$('acc').options[1].value='Cash';
- $('list').innerHTML=db.months[cur].entries.map((e,i)=>({e,i})).sort((x,y)=>(y.e.w||'').localeCompare(x.e.w||'')||y.i-x.i).map(({e,i})=>row(esc(fmt(e)+', '+(e.t==='move'?(e.env||'Unallocated')+' to '+(e.to||'Unallocated'):({spend:'🛒 Spent',income:'💰 Received',open:'🏁 Starting money',bill:'🧾 Bill',invest:'📈 Invested',transfer:'🔁 Transfer from'})[e.t]+', '+e.acc+(e.env?', '+e.env:''))+(e.note?', '+e.note:'')),rs(e.a)+(ro?'':` <button class="sm" data-edit="${i}">Edit</button> <button class="sm" data-del="${i}">${armed===i?'Confirm':'Delete'}</button>`))).join('')||'<p class="mut">No entries yet. Start with your opening Bank and Cash balances.</p>';
-}
-function save(cover){
- const type=$('type').value,a=Math.round($('amt').value*100),env=$('env').value,to=$('to').value,m=db.months[cur].entries,old=editing===null?null:m[editing];
- if(!(a>0))return $('msg').textContent='Enter an amount above zero.';
- if(type==='move'&&env===to)return $('msg').textContent='Choose two different envelopes.';
- let w=$('when').value;
- if(!w&&!old){if(cur!==thisM)return $('msg').textContent='Set the date and time for this month.';w=nowStr()}
- if(w&&w.slice(0,7)!==cur)return $('msg').textContent='That date is in another month. Choose that month at the top, or change the date.';
- const back=old&&old.t==='spend'&&old.env===env?old.a:0;
- const over=type==='spend'&&env?a-Math.max((calc().env[env]||0)+back,0):0;
- if(over>0&&cover===undefined){$('msg').innerHTML=`Over this envelope by ${rs(over)}. <button data-cover="1">Cover from Unallocated and save</button><button data-cover="0">Save without covering</button>`;$('msg').querySelector('button').focus();return}
- const n={d:old?old.d:'',w,t:type,a,acc:$('acc').value,env:['spend','move'].includes(type)?env:'',to:type==='move'?to:'',note:$('note').value.trim()};
- if(old)m[editing]=n;else m.push(n);
- if(over>0&&cover)m.push({w:w||stamp(),t:'move',a:over,env:'',to:env});
- const keep=cur===thisM?'':w;stopEdit();$('when').value=keep;persist();render();$('amt').focus()}
-function startEdit(i){const e=db.months[cur].entries[i];stopEdit();editing=i;$('type').value=e.t;render();
- $('amt').value=e.a/100;$('acc').value=e.acc||'Bank';$('env').value=e.env||'';$('to').value=e.to||'';$('note').value=e.note||'';$('when').value=e.w||'';
- $('save').textContent='Save changes';$('cancel').hidden=false;$('amt').focus()}
-$('cancel').onclick=()=>{stopEdit();render()};
-document.addEventListener('click',e=>{const s=e.target.dataset;
- if(s.cover!==undefined)save(s.cover==='1');
- if(s.edit!==undefined)startEdit(+s.edit);
- if('unlock' in s){unlocked=true;render()}
- if(s.rm){const m=db.months[cur];m.envs=m.envs.filter(n=>n!==s.rm);persist();render()}
- if(s.del!==undefined){const i=+s.del;if(armed===i){db.months[cur].entries.splice(i,1);stopEdit();armed=null;persist()}else armed=i;render()}});
-$('save').onclick=()=>save();
-$('type').onchange=()=>{$('msg').textContent='';render()};
-$('month').onchange=e=>{stopEdit();cur=e.target.value;unlocked=false;armed=null;$('msg').textContent='';render()};
-$('addenv').onclick=()=>{const n=$('newenv').value.trim(),m=db.months[cur];if(n&&!m.envs.includes(n)){m.envs.push(n);$('newenv').value='';persist();render()}};
-$('addm').onclick=()=>{const k=$('newm').value;if(!k)return;if(!db.months[k]){const prev=keys().filter(x=>x<k).at(-1)||keys()[0];db.months[k]={envs:db.months[prev].envs.slice(),entries:[]}}stopEdit();cur=k;unlocked=true;persist();render()};
-$('exp').onclick=()=>{$('bk').value=JSON.stringify(db);$('bk').select()};
-$('imp').onclick=()=>{try{const x=JSON.parse($('bk').value);if(!Object.values(x.months).every(m=>m.envs&&m.entries))throw 0;stopEdit();db=x;cur=keys().at(-1);readFail=false;persist();render();$('bk').value='Restored.'}catch(e){$('bk').value='That is not a complete backup. Paste the whole text.'}};
-render();
-const draw=render;
-render=function(){const s=document.activeElement?.dataset||{},k=['al','edit','del','rm'].find(x=>x in s),v=k&&s[k];draw();if(k)[...document.querySelectorAll(`[data-${k}]`)].find(el=>el.dataset[k]===v)?.focus()};
-document.addEventListener('keydown',e=>{const el=e.target,i=el.id;if(e.key!=='Enter'||e.repeat)return;
- if(el.dataset.al){e.preventDefault();const a=Math.round(el.value*100);if(!(a>0))return;
-  db.months[cur].entries.push({w:stamp(),t:'move',a,env:'',to:el.dataset.al,note:''});persist();render()}
- else if(['type','amt','acc','env','to','note','when'].includes(i)){e.preventDefault();save()}
- else if(i==='newenv'||i==='newm'){e.preventDefault();$(i==='newm'?'addm':'addenv').click()}});
-const base=document.documentElement.getAttribute('data-theme');
-let th={h:'165',m:''};try{th=JSON.parse(localStorage.getItem('budget-theme'))||th}catch(e){}
-function paint(){const r=document.documentElement,m=th.m||base;r.style.setProperty('--h',th.h);m?r.setAttribute('data-theme',m):r.removeAttribute('data-theme')}
-$('hue').value=th.h;$('mode').value=th.m;paint();
-$('hue').onchange=$('mode').onchange=()=>{th={h:$('hue').value,m:$('mode').value};paint();try{localStorage.setItem('budget-theme',JSON.stringify(th))}catch(e){}};
-</script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');navigator.storage?.persist?.();</script>
-<script>const h=$('help');try{h.open=localStorage.getItem('budget-help')!=='closed'}catch(e){h.open=true}
-h.ontoggle=()=>{try{localStorage.setItem('budget-help',h.open?'open':'closed')}catch(e){}};</script>
-</body></html>
+const rs=p=>(p<0?'−':'')+esc(db.currency)+(Math.abs(p)/100).toLocaleString('en-IN');
+const leaf=n=>n.split(': ').pop(),grp=n=>db.group[n]||n.split(': ')[0];
+const kind=g=>db.kind[g]??(/buffer/i.test(g)?3:/reserv/i.test(g)?1:/fix|pre|rent|bill/i.test(g)?0:2);
+const ic=n=>{if(/^\p{Extended_Pictographic}/u.test(n))return '';const l=n.toLowerCase();return [['grocer','🛒'],['eat','🍽️'],['fruit','🍎'],['transit','🛵'],['buffer','🛟'],['family','👪'],['emergency','🚑'],['rent','🏠'],['electric','💡'],['necess','🧺'],['reserved','🔒'],['shop','🛍️'],['recharge','📱'],['fix','📌'],['pre','📌']].find(x=>l.includes(x[0]))?.[1]||'✉️'};
+function calc(k){const t={Bank:0,Cash:0,env:{},sum:{}};
+ for(const m of keys()){if(m>k)break;for(const e of db.months[m].entries){const add=(n,v)=>{if(n)t.env[n]=(t.env[n]||0)+v};
+  if(e.t==='move'){add(e.env,-e.a);add(e.to,e.a);continue}
+  if(e.t==='transfer'){t[e.acc]-=e.a;t[e.acc==='Bank'?'Cash':'Bank']+=e.a;continue}
+  const inn=e.t==='income'||e.t==='open';t[e.acc]+=inn?e.a:-e.a;if(!inn)add(e.env,-e.a);if(m===k)t.sum[e.t]=(t.sum[e.t]||0)+e.a}}
+ t.names=[...new Set([...(db.months[k]?.envs||[]),...Object.keys(t.env).filter(n=>t.env[n])])];
+ t.free=t.Bank+t.Cash-t.names.reduce((s,n)=>s+(t.env[n]||0),0);return t}
+const groups=names=>[...new Set(names.map(grp))].sort((a,b)=>kind(a)-kind(b)||a.localeCompare(b));
+const row=(a,b,c='')=>`<div class="r ${c}"><span>${a}</span><span>${b}</span></div>`,opt=(v,l=v)=>`<option value="${esc(v)}">${esc(l)}</option>`;
+const stamp=e=>e.w?new Date(e.w).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):e.d||'';
+const LABEL={spend:'Spent',income:'Received',bill:'Bill',invest:'Invested',open:'Starting money',transfer:'Transfer from',move:'Moved'};
+function render(){const t=calc(view),ro=view<NOW&&!unlocked,s=k=>t.sum[k]||0,m=db.months[view];
+ $('title').textContent=mname(view);$('plus').hidden=ro;
+ let h=`<div class="card note"><small>Total money</small><div class="big">${rs(t.Bank+t.Cash)}</div>`+row('<b>Savings this month</b>','<b>'+rs(s('income')-s('spend')-s('bill'))+'</b>')+row('Bank',rs(t.Bank))+row('Cash',rs(t.Cash))+row('Unallocated',rs(t.free),t.free<0?'bad':'')+row('Income',rs(s('income')))+row('Spent and bills',rs(s('spend')+s('bill')))+row('Invested',rs(s('invest')))+'</div>';
+ if(view!==NOW)h+=`<button class="wide" data-month="${NOW}">Back to this month</button>`+(ro?'<button class="wide" data-unlock>Unlock to edit</button>':'');
+ for(const g of groups(t.names)){const list=t.names.filter(n=>grp(n)===g).sort();
+  h+=`<div class="card"><div class="r"><b>${ic(g)} ${esc(g)}</b><b>${rs(list.reduce((a,n)=>a+(t.env[n]||0),0))}</b></div>`+list.map(n=>row(ic(leaf(n))+' '+esc(leaf(n)),rs(t.env[n]||0)+(ro?'':` <input class="al" data-al="${esc(n)}" inputmode="decimal" placeholder="+ ${esc(db.currency)}" aria-label="Add to ${esc(leaf(n))}"> <button class="ic" data-more="${esc(n)}" aria-label="More">⋮</button>`),t.env[n]<0?'bad':'')).join('')+'</div>'}
+ if(!ro)h+='<div class="card lined"><b>New envelope</b><input id="nn" placeholder="Name, e.g. Milk"><select id="ng">'+opt('','Make it a new main envelope')+groups(t.names).map(g=>opt(g,'Allocate under '+g)).join('')+'</select><button class="wide go" id="newb">Add envelope</button></div>';
+ h+='<div class="card lined"><b>Entries</b>'+(m.entries.map((e,i)=>({e,i})).sort((a,b)=>(b.e.w||'').localeCompare(a.e.w||'')||b.i-a.i).map(({e,i})=>row(`${LABEL[e.t]} ${esc(e.env?leaf(e.env):e.t==='move'?'Unallocated':e.acc)}${e.t==='move'?' → '+esc(e.to?leaf(e.to):'Unallocated'):''}<br><small>${esc(stamp(e))} ${esc(e.note||'')}</small>`,rs(e.a)+(ro?'':` <button class="ic" data-edit="${i}" aria-label="Edit">✎</button> <button data-del="${i}">${armed===i?'Confirm':'🗑'}</button>`))).join('')||'<p>No entries yet. Tap + to add one.</p>')+'</div><br><br><br>';
+ $('main').innerHTML=h;
+ $('months').innerHTML=keys().filter(k=>k!==NOW).reverse().map(k=>`<button class="wide" data-month="${k}">${mname(k)}</button>`).join('')+`<button class="wide" data-month="${NOW}">This month</button>`}
+function subs(n,val){const g=$('g'+n).value,l=calc(view).names.filter(x=>grp(x)===g);$('s'+n).innerHTML=l.map(x=>opt(x,leaf(x))).join('');if(val)$('s'+n).value=val;$('s'+n).hidden=l.length<2}
+function pick(n,val){const t=calc(view);$('g'+n).innerHTML=opt('','Unallocated')+groups(t.names).map(g=>opt(g,ic(g)+' '+g)).join('');$('g'+n).value=val?grp(val):'';subs(n,val)}
+function fields(){const t=$('type').value;$('from').hidden=!['spend','bill','invest','move'].includes(t);$('dest').hidden=t!=='move';$('acc').hidden=t==='move';
+ const a=$('acc').value||'Bank';$('acc').innerHTML=t==='transfer'?opt('Bank','From Bank to Cash')+opt('Cash','From Cash to Bank'):opt('Bank')+opt('Cash');$('acc').value=a}
+function openAdd(i){edit=i;const e=i===null?{t:'spend',acc:'Bank'}:db.months[view].entries[i];
+ $('atitle').textContent=i===null?'New entry':'Edit entry';$('type').value=e.t;fields();$('acc').value=e.acc||'Bank';
+ $('amt').value=e.a?e.a/100:'';$('memo').value=e.note||'';pick(1,e.env);pick(2,e.to);
+ const now=new Date();$('date').value=e.w?e.w.slice(0,10):i===null&&view===NOW?day():view+'-01';$('time').value=e.w?e.w.slice(11,16):pad(now.getHours())+':'+pad(now.getMinutes());
+ $('msg').textContent='';$('calc').hidden=true;$('add').showModal();$('amt').focus()}
+function value(x){x=String(x).replace(/×/g,'*').replace(/÷/g,'/').replace(/,/g,'');if(!/^[\d.+\-*\/ ]+$/.test(x))return NaN;try{const v=Function('return '+x)();return Number.isFinite(v)?Math.round(v*100):NaN}catch(e){return NaN}}
+function save(cover){const t=$('type').value,a=value($('amt').value),env=$('from').hidden||!$('g1').value?'':$('s1').value,to=t==='move'&&$('g2').value?$('s2').value:'',d=$('date').value;
+ if(!(a>0))return $('msg').textContent='Enter an amount above zero.';if(!d)return $('msg').textContent='Choose a date.';
+ if(t==='move'&&env===to)return $('msg').textContent='Choose two different envelopes.';
+ const k=d.slice(0,7),old=edit===null?null:db.months[view].entries[edit];
+ const have=(calc(k).env[env]||0)+(old&&old.env===env&&old.t!=='move'&&view<=k?old.a:0),over=env&&t!=='move'?a-Math.max(have,0):0;
+ if(over>0&&cover===undefined){$('msg').innerHTML=`Over this envelope by ${rs(over)}. <button data-cover="1">Cover from Unallocated</button> <button data-cover="0">Save anyway</button>`;return}
+ const m=ensure(k),w=d+'T'+($('time').value||'00:00'),n={w,t,a,acc:$('acc').value,env,to,note:$('memo').value.trim()};
+ for(const x of [env,to])if(x&&!m.envs.includes(x))m.envs.push(x);
+ if(old&&k===view)m.entries[edit]=n;else{if(old)db.months[view].entries.splice(edit,1);m.entries.push(n)}
+ if(over>0&&cover)m.entries.push({w,t:'move',a:over,env:'',to:env});
+ edit=null;persist();$('add').close();render();if(k!==view)alert('Saved in '+mname(k)+'. Open it from the ☰ menu.')}
+function allocate(el){const a=value(el.value);if(!(a>0))return;db.months[view].entries.push({w:view===NOW?day()+'T'+new Date().toTimeString().slice(0,5):view+'-01T00:00',t:'move',a,env:'',to:el.dataset.al});persist();render()}
+document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.open)$(d.open).showModal();
+ if('close' in d)b.closest('dialog').close();
+ if(d.month){view=d.month;unlocked=false;armed=null;$('menu').close();render()}
+ if('unlock' in d){unlocked=true;render()}
+ if(d.cover)save(d.cover==='1');
+ if(d.edit)openAdd(+d.edit);
+ if(d.del){const i=+d.del;if(armed===i){db.months[view].entries.splice(i,1);armed=null;persist()}else armed=i;render()}
+ if(d.more){target=d.more;const g=grp(target);$('mname').textContent=leaf(target);$('mg').innerHTML=groups(calc(view).names).map(x=>opt(x)).join('')+opt('__new','Make it its own main envelope');$('mg').value=g;$('mk').innerHTML=KINDS.map((x,i)=>opt(i,x)).join('');$('mk').value=kind(g);$('mmsg').textContent='';$('more').showModal()}
+ if(b.id==='newb'){const n=$('nn').value.trim().replace(/:/g,''),g=$('ng').value,id=g&&g!==n?g+': '+n:n,m=db.months[view];if(n&&!m.envs.includes(id)){m.envs.push(id);persist();render()}}});
+$('plus').onclick=()=>openAdd(null);$('save').onclick=()=>save();
+$('type').onchange=fields;$('g1').onchange=()=>subs(1);$('g2').onchange=()=>subs(2);
+$('mg').onchange=()=>{const g=$('mg').value;$('mk').value=kind(g==='__new'?leaf(target):g)};
+$('mok').onclick=()=>{const g=$('mg').value==='__new'?leaf(target):$('mg').value;db.group[target]=g;db.kind[g]=+$('mk').value;persist();$('more').close();render()};
+$('mrm').onclick=()=>{if(calc(view).env[target])return $('mmsg').textContent='Move its money to Unallocated first.';const m=db.months[view];m.envs=m.envs.filter(x=>x!==target);persist();$('more').close();render()};
+$('ctog').onclick=()=>$('calc').hidden=!$('calc').hidden;
+$('calc').innerHTML=[...'789÷456×123-0.=+','C','⌫'].map(c=>`<button data-k="${c}">${c}</button>`).join('');
+$('calc').onclick=e=>{const k=e.target.dataset.k,f=$('amt');if(!k)return;if(k==='C')f.value='';else if(k==='⌫')f.value=f.value.slice(0,-1);else if(k==='='){const v=value(f.value);if(!isNaN(v))f.value=v/100}else f.value+=k};
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.repeat)return;const el=e.target;if(el.dataset.al){e.preventDefault();allocate(el)}else if(el.closest('#add')&&el.tagName!=='BUTTON'){e.preventDefault();save()}});
+document.addEventListener('change',e=>{if(e.target.dataset.al)allocate(e.target)});
+let th={h:'28,30%',m:''};try{th=JSON.parse(localStorage.getItem('budget-theme2'))||th}catch(e){}
+const mq=matchMedia('(prefers-color-scheme: dark)');
+function paint(){const r=document.documentElement,[h,s]=th.h.split(',');r.style.setProperty('--h',h);r.style.setProperty('--s',s);r.classList.toggle('dark',th.m?th.m==='dark':mq.matches);
+ const c=getComputedStyle(document.body).backgroundColor;document.querySelector('meta[name=theme-color]').content=c;r.style.background=c}
+$('hue').value=th.h;$('mode').value=th.m;mq.onchange=paint;$('hue').onchange=$('mode').onchange=()=>{th={h:$('hue').value,m:$('mode').value};paint();try{localStorage.setItem('budget-theme2',JSON.stringify(th))}catch(e){}};
+const enc=new TextEncoder(),b64=u=>{let s='';for(const c of new Uint8Array(u))s+=String.fromCharCode(c);return btoa(s)},un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const key=async(p,salt)=>crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:200000,hash:'SHA-256'},await crypto.subtle.importKey('raw',enc.encode(p),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+$('exp').onclick=async()=>{const p=$('pw').value;if(p.length<4)return $('bmsg').textContent='Type a password first.';const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+ const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(p,salt),enc.encode(JSON.stringify(db)));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({salt:b64(salt),iv:b64(iv),data:b64(data)})]));a.download='budget-backup-'+day()+'.json';a.click();$('bmsg').textContent='Backup saved to Downloads.'};
+$('file').onchange=async e=>{try{let x=JSON.parse(await e.target.files[0].text());
+  if(x.iv)x=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(x.iv)},await key($('pw').value,un(x.salt)),un(x.data))));
+  if(!Object.values(x.months).every(m=>m.envs&&m.entries))throw 0;if(!confirm('Replace everything on this device with this backup?'))return;db=x;bad=false;init();view=NOW;persist();render();$('bmsg').textContent='Restored.'}catch(err){$('bmsg').textContent='Could not restore. Check the file and password.'}e.target.value=''};
+init();$('curr').value=db.currency;$('curr').onchange=()=>{db.currency=$('curr').value;persist();render()};paint();render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');navigator.storage?.persist?.();
+</script></body></html>
