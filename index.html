@@ -25,7 +25,7 @@ dialog{width:min(94vw,500px);max-height:92vh;overflow:auto;background:var(--bg);
 <dialog id="menu"><h3>Months</h3><div id="months"></div>
 <h3>Currency</h3><select id="curr"><option>₹</option><option>$</option><option>€</option><option>£</option><option>¥</option><option>AED </option></select><small>Changes the symbol only; amounts are not converted.</small>
 <h3>Look</h3><select id="hue"><option value="28,30%">Coffee</option><option value="40,12%">Stone</option><option value="110,18%">Sage</option><option value="215,35%">Blue</option><option value="340,35%">Rose</option></select><select id="mode"><option value="">Match my device</option><option value="light">Light</option><option value="dark">Dark</option></select>
-<h3>Backup</h3><input id="pw" type="password" placeholder="Backup password (4+ characters)"><button class="wide" id="exp">Save locked backup file</button><label>Restore from a file<input id="file" type="file"></label><small>A forgotten password cannot be recovered.</small><div id="bmsg" role="status"></div><button class="wide" data-close>Close</button></dialog>
+<h3>Sync</h3><div id="sstat" role="status">Sync needs internet the first time.</div><button class="wide go" id="sign">Sign in with Google</button><h3>Backup</h3><input id="pw" type="password" placeholder="Backup password (4+ characters)"><button class="wide" id="exp">Save locked backup file</button><label>Restore from a file<input id="file" type="file"></label><small>A forgotten password cannot be recovered.</small><div id="bmsg" role="status"></div><button class="wide" data-close>Close</button></dialog>
 <dialog id="add"><h3 id="atitle"></h3>
 <select id="type"><option value="spend">🛒 I spent money</option><option value="income">💰 I received money</option><option value="bill">🧾 I paid a monthly bill</option><option value="invest">📈 I invested</option><option value="open">🏁 Money I already have</option><option value="transfer">🔁 Bank ↔ cash</option><option value="move">✉️ Move between envelopes</option></select>
 <div style="display:flex;gap:6px;align-items:center"><input id="amt" inputmode="decimal" placeholder="Amount"><button class="ic" id="ctog" aria-label="Calculator">🧮</button></div><div id="calc" hidden></div>
@@ -91,7 +91,7 @@ function save(cover){const t=$('type').value,a=value($('amt').value),env=$('from
  if(over>0&&cover===undefined){$('msg').innerHTML=`Over this envelope by ${rs(over)}. <button data-cover="1">Cover from Unallocated</button> <button data-cover="0">Save anyway</button>`;return}
  const m=ensure(k),w=d+'T'+($('time').value||'00:00'),n={w,t,a,acc:$('acc').value,env,to,note:$('memo').value.trim()};
  for(const x of [env,to])if(x&&!m.envs.includes(x))m.envs.push(x);
- if(old&&k===view)m.entries[edit]=n;else{if(old)db.months[view].entries.splice(edit,1);m.entries.push(n)}
+ if(old)n.id=old.id;if(old&&k===view)m.entries[edit]=n;else{if(old)db.months[view].entries.splice(edit,1);m.entries.push(n)}
  if(over>0&&cover)m.entries.push({w,t:'move',a:over,env:'',to:env});
  edit=null;persist();$('add').close();render();if(k!==view)alert('Saved in '+mname(k)+'. Open it from the ☰ menu.')}
 function allocate(el){const a=value(el.value);if(!(a>0))return;db.months[view].entries.push({w:view===NOW?day()+'T'+new Date().toTimeString().slice(0,5):view+'-01T00:00',t:'move',a,env:'',to:el.dataset.al});persist();render()}
@@ -130,4 +130,54 @@ $('file').onchange=async e=>{try{let x=JSON.parse(await e.target.files[0].text()
   if(!Object.values(x.months).every(m=>m.envs&&m.entries))throw 0;if(!confirm('Replace everything on this device with this backup?'))return;db=x;bad=false;init();view=NOW;persist();render();$('bmsg').textContent='Restored.'}catch(err){$('bmsg').textContent='Could not restore. Check the file and password.'}e.target.value=''};
 init();$('curr').value=db.currency;$('curr').onchange=()=>{db.currency=$('curr').value;persist();render()};paint();render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');navigator.storage?.persist?.();
-</script></body></html>
+</script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const copy=x=>JSON.parse(JSON.stringify(x));
+const canon=x=>Array.isArray(x)?'['+x.map(canon)+']':x&&typeof x==='object'?'{'+Object.keys(x).filter(k=>x[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(x[k]))+'}':JSON.stringify(x);
+const body=e=>canon({...e,id:undefined,u:undefined});
+function tidy(d){d.dead??={};d.es??={};d.mu??=0;d.group??={};d.kind??={};d.currency??='₹';
+ for(const[m,v]of Object.entries(d.months)){const seen={};for(const e of v.entries){if(!e.id){const b=m+'|'+body(e);seen[b]=(seen[b]||0)+1;e.id=b+'#'+seen[b];e.u=0}}}return d}
+function merge(x,y){x=tidy(copy(x));y=tidy(copy(y));
+ const newer=y.mu>x.mu?y:x,older=newer===x?y:x,out={months:{},dead:{...x.dead},es:{...x.es},mu:newer.mu,currency:newer.currency,group:{...older.group,...newer.group},kind:{...older.kind,...newer.kind}};
+ for(const[k,t]of Object.entries(y.dead))out.dead[k]=Math.max(t,out.dead[k]||0);
+ for(const[k,v]of Object.entries(y.es))if(!out.es[k]||v.u>out.es[k].u)out.es[k]=v;
+ const all=new Map(),envs={};
+ for(const d of [x,y])for(const[m,v]of Object.entries(d.months)){envs[m]??=new Set();v.envs.forEach(n=>envs[m].add(n));
+  for(const e of v.entries){const o=all.get(e.id);if(!o||(e.u||0)>(o.e.u||0))all.set(e.id,{m,e})}}
+ for(const[k,v]of Object.entries(out.es)){const[m,n]=k.split('\n');if(envs[m])v.on?envs[m].add(n):envs[m].delete(n)}
+ for(const m of Object.keys(envs).sort())out.months[m]={envs:[...envs[m]].sort(),entries:[]};
+ for(const id of [...all.keys()].sort()){const{m,e}=all.get(id);if(!(id in out.dead)||(e.u||0)>out.dead[id])out.months[m].entries.push(e)}
+ return out}
+tidy(db);let prev=copy(db),user=null,ref=null,unsub,timer;
+const local=persist;
+function stampChanges(){tidy(db);const now=Date.now(),was=new Map(),is=new Set();
+ for(const v of Object.values(prev.months))for(const e of v.entries)was.set(e.id,body(e));
+ for(const[m,v]of Object.entries(db.months)){for(const e of v.entries){if(e.u===0&&!was.has(e.id)&&!e.id.startsWith(m+'|'))e.u=now;if(!was.has(e.id)||was.get(e.id)!==body(e))e.u=now;is.add(e.id)}
+  const p=prev.months[m];if(p){for(const n of v.envs)if(!p.envs.includes(n))db.es[m+'\n'+n]={on:true,u:now};for(const n of p.envs)if(!v.envs.includes(n))db.es[m+'\n'+n]={on:false,u:now}}}
+ for(const id of was.keys())if(!is.has(id))db.dead[id]=now;
+ if(canon([db.group,db.kind,db.currency])!==canon([prev.group,prev.kind,prev.currency]))db.mu=now}
+persist=function(){stampChanges();local();prev=copy(db);clearTimeout(timer);timer=setTimeout(sync,800)};
+const say=t=>$('sstat').textContent=t;
+function take(remote){if($('add').open||$('more').open)return setTimeout(()=>take(remote),1000);
+ const m=merge(db,remote);if(canon(m)!==canon(merge(db,db))){db=m;ensure(NOW);armed=null;local();prev=copy(db);$('curr').value=db.currency;render()}}
+async function sync(){if(!ref)return;say('Syncing…');
+ try{await firebase.firestore().runTransaction(async tx=>{const snap=await tx.get(ref),r=snap.exists?JSON.parse(snap.data().json):{months:{}},json=JSON.stringify(merge(db,r));
+   if(!snap.exists||canon(merge(r,r))!==canon(JSON.parse(json)))tx.set(ref,{json,at:Date.now()})});
+  const snap=await ref.get();if(snap.exists)take(JSON.parse(snap.data().json));say('Synced as '+user.email)}
+ catch(e){say(navigator.onLine?'Sync failed ('+(e.code||e.message)+'). Your entries are safe on this device.':'Offline. Will sync when you reconnect.')}}
+if(window.firebase&&!bad){
+ firebase.initializeApp({apiKey:"AIzaSyAeEtd3_fLdbINwV7gGoT7RA1ftf05EjZE",authDomain:"my-budget-7d295.firebaseapp.com",projectId:"my-budget-7d295",appId:"1:562579076914:web:35d14dd161b2250e2a892b"});
+ const auth=firebase.auth();
+ auth.onAuthStateChanged(u=>{unsub?.();ref=null;user=u;$('sign').textContent=u?'Sign out':'Sign in with Google';
+  if(!u)return say('Not signed in. Entries stay on this device only.');
+  const owner=localStorage.getItem('budget-owner');
+  if(owner&&owner!==u.uid){alert('This device holds another account’s entries, so sync was not started.');return auth.signOut()}
+  localStorage.setItem('budget-owner',u.uid);ref=firebase.firestore().doc('users/'+u.uid);
+  unsub=ref.onSnapshot(s=>{if(s.exists&&!s.metadata.hasPendingWrites)take(JSON.parse(s.data().json))},()=>say('Cannot reach your online data.'));sync()});
+ $('sign').onclick=()=>user?auth.signOut():auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>say('Sign-in failed: '+e.code));
+ addEventListener('online',sync);
+}else $('sign').onclick=()=>say('Connect to the internet, then reopen the app.');
+</script>
+</body></html>
