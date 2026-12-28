@@ -21,11 +21,11 @@ dialog{width:min(94vw,500px);max-height:92vh;overflow:auto;background:var(--bg);
 </style></head><body>
 <header><button class="ic" data-open="menu" aria-label="Menu">☰</button><b id="title"></b><button class="ic" data-open="guide" aria-label="How to use">?</button></header>
 <main id="main"></main><button id="plus" aria-label="Add entry">+</button>
-<dialog id="guide"><h3>How to use</h3><ol><li>Tap <b>+</b> to record money. Start with “Money I already have”.</li><li>Type an amount in the + ₹ box beside an envelope to set money aside.</li><li>Use ⋮ to move or remove an envelope.</li><li>Past months and backup are in ☰.</li></ol><button class="wide" data-close>Close</button></dialog>
+<dialog id="guide"><h3>How to use</h3><ol><li>Tap <b>+</b> to record money. Start with “Money I already have”.</li><li>Type an amount in the + ₹ box beside an envelope to set money aside.</li><li>Use ⋮ to move or remove an envelope.</li><li>Past months, settings and sync are in ☰.</li></ol><button class="wide" data-close>Close</button></dialog>
 <dialog id="menu"><h3>Months</h3><div id="months"></div>
 <h3>Currency</h3><select id="curr"><option>₹</option><option>$</option><option>€</option><option>£</option><option>¥</option><option>AED </option></select><small>Changes the symbol only; amounts are not converted.</small>
 <h3>Look</h3><select id="hue"><option value="28,30%">Coffee</option><option value="40,12%">Stone</option><option value="110,18%">Sage</option><option value="215,35%">Blue</option><option value="340,35%">Rose</option></select><select id="mode"><option value="">Match my device</option><option value="light">Light</option><option value="dark">Dark</option></select>
-<h3>Sync</h3><div id="sstat" role="status">Sync needs internet the first time.</div><button class="wide go" id="sign">Sign in with Google</button><h3>Backup</h3><input id="pw" type="password" placeholder="Backup password (4+ characters)"><button class="wide" id="exp">Save locked backup file</button><label>Restore from a file<input id="file" type="file"></label><small>A forgotten password cannot be recovered.</small><div id="bmsg" role="status"></div><button class="wide" data-close>Close</button></dialog>
+<h3>Sync</h3><div id="sstat" role="status">Sync needs internet the first time.</div><button class="wide go" id="sign">Sign in with Google</button><button class="wide" data-close>Close</button></dialog>
 <dialog id="add"><h3 id="atitle"></h3>
 <select id="type"><option value="spend">🛒 I spent money</option><option value="income">💰 I received money</option><option value="bill">🧾 I paid a monthly bill</option><option value="invest">📈 I invested</option><option value="open">🏁 Money I already have</option><option value="transfer">🔁 Bank ↔ cash</option><option value="move">✉️ Move between envelopes</option></select>
 <div style="display:flex;gap:6px;align-items:center"><input id="amt" inputmode="decimal" placeholder="Amount"><button class="ic" id="ctog" aria-label="Calculator">🧮</button></div><div id="calc" hidden></div>
@@ -46,7 +46,7 @@ const keys=()=>Object.keys(db.months).sort();
 function ensure(k){if(db.months[k])return db.months[k];const p=keys().filter(x=>x<k).at(-1)||keys()[0];
  return db.months[k]={envs:p?db.months[p].envs.slice():['Necessities: Groceries','Necessities: Eating out','Necessities: Fruits','Transit','Buffer','Reserved: Family','Reserved: Emergency fund'],entries:[]}}
 function init(){db.group??={};db.kind??={};db.currency??='₹';ensure(NOW)}
-function persist(){if(bad)return alert('Saved data could not be read, so nothing is being saved.');try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Could not save. Make a backup now.')}}
+function persist(){if(bad)return alert('Saved data could not be read, so nothing is being saved.');try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Could not save on this device.')}}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const rs=p=>(p<0?'−':'')+esc(db.currency)+(Math.abs(p)/100).toLocaleString('en-IN');
 const leaf=n=>n.split(': ').pop(),grp=n=>db.group[n]||n.split(': ')[0];
@@ -65,7 +65,7 @@ const stamp=e=>e.w?new Date(e.w).toLocaleString('en-IN',{day:'numeric',month:'sh
 const LABEL={spend:'Spent',income:'Received',bill:'Bill',invest:'Invested',open:'Starting money',transfer:'Transfer from',move:'Moved'};
 function render(){const t=calc(view),ro=view<NOW&&!unlocked,s=k=>t.sum[k]||0,m=db.months[view];
  $('title').textContent=mname(view);$('plus').hidden=ro;
- let h=`<div class="card note"><small>Total money</small><div class="big">${rs(t.Bank+t.Cash)}</div>`+row('<b>Savings this month</b>','<b>'+rs(s('income')-s('spend')-s('bill'))+'</b>')+row('Bank',rs(t.Bank))+row('Cash',rs(t.Cash))+row('Unallocated',rs(t.free),t.free<0?'bad':'')+row('Income',rs(s('income')))+row('Spent and bills',rs(s('spend')+s('bill')))+row('Invested',rs(s('invest')))+'</div>';
+ let h=`<div class="card note"><small>Total money</small><div class="big">${rs(t.Bank+t.Cash)}</div>`+row('Bank',rs(t.Bank))+row('Cash',rs(t.Cash))+row('Unallocated',rs(t.free),t.free<0?'bad':'')+row('Income',rs(s('income')))+row('Spent and bills',rs(s('spend')+s('bill')))+row('Invested',rs(s('invest')))+row('Savings this month',rs(s('income')-s('spend')-s('bill')))+'</div>';
  if(view!==NOW)h+=`<button class="wide" data-month="${NOW}">Back to this month</button>`+(ro?'<button class="wide" data-unlock>Unlock to edit</button>':'');
  for(const g of groups(t.names)){const list=t.names.filter(n=>grp(n)===g).sort();
   h+=`<div class="card"><div class="r"><b>${ic(g)} ${esc(g)}</b><b>${rs(list.reduce((a,n)=>a+(t.env[n]||0),0))}</b></div>`+list.map(n=>row(ic(leaf(n))+' '+esc(leaf(n)),rs(t.env[n]||0)+(ro?'':` <input class="al" data-al="${esc(n)}" inputmode="decimal" placeholder="+ ${esc(db.currency)}" aria-label="Add to ${esc(leaf(n))}"> <button class="ic" data-more="${esc(n)}" aria-label="More">⋮</button>`),t.env[n]<0?'bad':'')).join('')+'</div>'}
@@ -120,14 +120,6 @@ const mq=matchMedia('(prefers-color-scheme: dark)');
 function paint(){const r=document.documentElement,[h,s]=th.h.split(',');r.style.setProperty('--h',h);r.style.setProperty('--s',s);r.classList.toggle('dark',th.m?th.m==='dark':mq.matches);
  const c=getComputedStyle(document.body).backgroundColor;document.querySelector('meta[name=theme-color]').content=c;r.style.background=c}
 $('hue').value=th.h;$('mode').value=th.m;mq.onchange=paint;$('hue').onchange=$('mode').onchange=()=>{th={h:$('hue').value,m:$('mode').value};paint();try{localStorage.setItem('budget-theme2',JSON.stringify(th))}catch(e){}};
-const enc=new TextEncoder(),b64=u=>{let s='';for(const c of new Uint8Array(u))s+=String.fromCharCode(c);return btoa(s)},un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-const key=async(p,salt)=>crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:200000,hash:'SHA-256'},await crypto.subtle.importKey('raw',enc.encode(p),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
-$('exp').onclick=async()=>{const p=$('pw').value;if(p.length<4)return $('bmsg').textContent='Type a password first.';const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
- const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(p,salt),enc.encode(JSON.stringify(db)));
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({salt:b64(salt),iv:b64(iv),data:b64(data)})]));a.download='budget-backup-'+day()+'.json';a.click();$('bmsg').textContent='Backup saved to Downloads.'};
-$('file').onchange=async e=>{try{let x=JSON.parse(await e.target.files[0].text());
-  if(x.iv)x=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(x.iv)},await key($('pw').value,un(x.salt)),un(x.data))));
-  if(!Object.values(x.months).every(m=>m.envs&&m.entries))throw 0;if(!confirm('Replace everything on this device with this backup?'))return;db=x;bad=false;init();view=NOW;persist();render();$('bmsg').textContent='Restored.'}catch(err){$('bmsg').textContent='Could not restore. Check the file and password.'}e.target.value=''};
 init();$('curr').value=db.currency;$('curr').onchange=()=>{db.currency=$('curr').value;persist();render()};paint();render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');navigator.storage?.persist?.();
 </script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
