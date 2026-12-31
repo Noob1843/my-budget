@@ -23,7 +23,7 @@ dialog{width:min(94vw,500px);max-height:92vh;overflow:auto;background:var(--bg);
 <main id="main"></main><button id="plus" aria-label="Add entry">+</button>
 <dialog id="guide"><h3>How to use</h3><ol><li>Tap <b>+</b> to record money. Start with “Money I already have”.</li><li>Type an amount in the + ₹ box beside an envelope to set money aside.</li><li>Use ⋮ to move or remove an envelope.</li><li>Past months, settings and sync are in ☰.</li></ol><button class="wide" data-close>Close</button></dialog>
 <dialog id="menu"><h3>Months</h3><div id="months"></div>
-<h3>Currency</h3><select id="curr"><option>₹</option><option>$</option><option>€</option><option>£</option><option>¥</option><option>AED </option></select><small>Changes the symbol only; amounts are not converted.</small>
+<h3>Compare months</h3><div id="trend"></div><h3>Quick buttons</h3><div id="qlist"></div><h3>Export</h3><button class="wide" id="csv">Download spreadsheet file</button><h3>Currency</h3><select id="curr"><option>₹</option><option>$</option><option>€</option><option>£</option><option>¥</option><option>AED </option></select><small>Changes the symbol only; amounts are not converted.</small>
 <h3>Look</h3><select id="hue"><option value="28,30%">Coffee</option><option value="40,12%">Stone</option><option value="110,18%">Sage</option><option value="215,35%">Blue</option><option value="340,35%">Rose</option></select><select id="mode"><option value="">Match my device</option><option value="light">Light</option><option value="dark">Dark</option></select>
 <h3>Sync</h3><div id="sstat" role="status">Sync needs internet the first time.</div><button class="wide go" id="sign">Sign in with Google</button><button class="wide" data-close>Close</button></dialog>
 <dialog id="add"><h3 id="atitle"></h3>
@@ -33,9 +33,11 @@ dialog{width:min(94vw,500px);max-height:92vh;overflow:auto;background:var(--bg);
 <div id="from"><select id="g1" aria-label="Envelope group"></select><select id="s1" aria-label="Envelope"></select></div>
 <div id="dest"><small>Move to</small><select id="g2" aria-label="To group"></select><select id="s2" aria-label="To envelope"></select></div>
 <label>Date<input id="date" type="date"></label><label>Time<input id="time" type="time"></label>
-<input id="memo" placeholder="Note (optional)"><div id="msg" class="bad" role="status"></div>
+<input id="memo" placeholder="Note (optional)"><label><input type="checkbox" id="q" style="width:auto;min-height:0"> Save as a quick button</label><br><label><input type="checkbox" id="qa" style="width:auto;min-height:0"> …and remember the amount</label><div id="msg" class="bad" role="status"></div>
 <button class="wide go" id="save">Save</button><button class="wide" data-close>Cancel</button></dialog>
 <dialog id="more"><h3 id="mname"></h3><label>Allocate under<select id="mg"></select></label><label>Order of its main group<select id="mk"></select></label><button class="wide go" id="mok">Save</button><button class="wide" id="mrm">Remove envelope</button><div id="mmsg" class="bad"></div><button class="wide" data-close>Close</button></dialog>
+<dialog id="left"><h3>Last month’s leftovers</h3><p>Tick what should go back to Unallocated. The rest stays.</p><div id="llist"></div><button class="wide go" id="lok">Done</button><button class="wide" data-close>Cancel</button></dialog>
+<div id="toast" hidden style="position:fixed;left:12px;bottom:20px;background:var(--paper);border:2px solid var(--acc);border-radius:10px;padding:8px;z-index:5">Deleted. <button id="undo">Undo</button></div>
 <script>
 const $=i=>document.getElementById(i),KEY='budget-v1',KINDS=['Fixed','Reserved','Monthly budget','Buffer'];
 const pad=n=>String(n).padStart(2,'0'),day=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
@@ -45,7 +47,7 @@ try{const raw=localStorage.getItem(KEY);if(raw){db=JSON.parse(raw);if(!localStor
 const keys=()=>Object.keys(db.months).sort();
 function ensure(k){if(db.months[k])return db.months[k];const p=keys().filter(x=>x<k).at(-1)||keys()[0];
  return db.months[k]={envs:p?db.months[p].envs.slice():['Necessities: Groceries','Necessities: Eating out','Necessities: Fruits','Transit','Buffer','Reserved: Family','Reserved: Emergency fund'],entries:[]}}
-function init(){db.group??={};db.kind??={};db.currency??='₹';ensure(NOW)}
+function init(){db.quick??={};db.group??={};db.kind??={};db.currency??='₹';ensure(NOW)}
 function persist(){if(bad)return alert('Saved data could not be read, so nothing is being saved.');try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Could not save on this device.')}}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const rs=p=>(p<0?'−':'')+esc(db.currency)+(Math.abs(p)/100).toLocaleString('en-IN');
@@ -66,9 +68,9 @@ const LABEL={spend:'Spent',income:'Received',bill:'Bill',invest:'Invested',open:
 function render(){const t=calc(view),ro=view<NOW&&!unlocked,s=k=>t.sum[k]||0,m=db.months[view];
  $('title').textContent=mname(view);$('plus').hidden=ro;
  let h=`<div class="card note"><small>Total money</small><div class="big">${rs(t.Bank+t.Cash)}</div>`+row('Bank',rs(t.Bank))+row('Cash',rs(t.Cash))+row('Unallocated',rs(t.free),t.free<0?'bad':'')+row('Income',rs(s('income')))+row('Spent and bills',rs(s('spend')+s('bill')))+row('Invested',rs(s('invest')))+row('Savings this month',rs(s('income')-s('spend')-s('bill')))+'</div>';
- if(view!==NOW)h+=`<button class="wide" data-month="${NOW}">Back to this month</button>`+(ro?'<button class="wide" data-unlock>Unlock to edit</button>':'');
+ h+=extras(ro);if(view!==NOW)h+=`<button class="wide" data-month="${NOW}">Back to this month</button>`+(ro?'<button class="wide" data-unlock>Unlock to edit</button>':'');
  for(const g of groups(t.names)){const list=t.names.filter(n=>grp(n)===g).sort();
-  h+=`<div class="card"><div class="r"><b>${ic(g)} ${esc(g)}</b><b>${rs(list.reduce((a,n)=>a+(t.env[n]||0),0))}</b></div>`+list.map(n=>row(ic(leaf(n))+' '+esc(leaf(n)),rs(t.env[n]||0)+(ro?'':` <input class="al" data-al="${esc(n)}" inputmode="decimal" placeholder="+ ${esc(db.currency)}" aria-label="Add to ${esc(leaf(n))}"> <button class="ic" data-more="${esc(n)}" aria-label="More">⋮</button>`),t.env[n]<0?'bad':'')).join('')+'</div>'}
+  h+=`<div class="card"><div class="r"><b>${ic(g)} ${esc(g)}</b><b>${rs(list.reduce((a,n)=>a+(t.env[n]||0),0))}</b></div>`+list.map(n=>row(ic(leaf(n))+' '+esc(leaf(n))+info(n,t),rs(t.env[n]||0)+(ro?'':` <input class="al" data-al="${esc(n)}" inputmode="decimal" placeholder="+ ${esc(db.currency)}" aria-label="Add to ${esc(leaf(n))}"> <button data-addto="${esc(n)}">Add</button> <button class="ic" data-more="${esc(n)}" aria-label="More">⋮</button>`),t.env[n]<0?'bad':'')).join('')+'</div>'}
  if(!ro)h+='<div class="card lined"><b>New envelope</b><input id="nn" placeholder="Name, e.g. Milk"><select id="ng">'+opt('','Make it a new main envelope')+groups(t.names).map(g=>opt(g,'Allocate under '+g)).join('')+'</select><button class="wide go" id="newb">Add envelope</button></div>';
  h+='<div class="card lined"><b>Entries</b>'+(m.entries.map((e,i)=>({e,i})).sort((a,b)=>(b.e.w||'').localeCompare(a.e.w||'')||b.i-a.i).map(({e,i})=>row(`${LABEL[e.t]} ${esc(e.env?leaf(e.env):e.t==='move'?'Unallocated':e.acc)}${e.t==='move'?' → '+esc(e.to?leaf(e.to):'Unallocated'):''}<br><small>${esc(stamp(e))} ${esc(e.note||'')}</small>`,rs(e.a)+(ro?'':` <button class="ic" data-edit="${i}" aria-label="Edit">✎</button> <button data-del="${i}">${armed===i?'Confirm':'🗑'}</button>`))).join('')||'<p>No entries yet. Tap + to add one.</p>')+'</div><br><br><br>';
  $('main').innerHTML=h;
@@ -81,7 +83,7 @@ function openAdd(i){edit=i;const e=i===null?{t:'spend',acc:'Bank'}:db.months[vie
  $('atitle').textContent=i===null?'New entry':'Edit entry';$('type').value=e.t;fields();$('acc').value=e.acc||'Bank';
  $('amt').value=e.a?e.a/100:'';$('memo').value=e.note||'';pick(1,e.env);pick(2,e.to);
  const now=new Date();$('date').value=e.w?e.w.slice(0,10):i===null&&view===NOW?day():view+'-01';$('time').value=e.w?e.w.slice(11,16):pad(now.getHours())+':'+pad(now.getMinutes());
- $('msg').textContent='';$('calc').hidden=true;$('add').showModal();$('amt').focus()}
+ $('msg').textContent='';$('q').checked=$('qa').checked=false;if(i===null){try{$('acc').value=localStorage.getItem('budget-acc')||'Bank'}catch(e){}}$('calc').hidden=true;$('add').showModal();$('amt').focus()}
 function value(x){x=String(x).replace(/×/g,'*').replace(/÷/g,'/').replace(/,/g,'');if(!/^[\d.+\-*\/ ]+$/.test(x))return NaN;try{const v=Function('return '+x)();return Number.isFinite(v)?Math.round(v*100):NaN}catch(e){return NaN}}
 function save(cover){const t=$('type').value,a=value($('amt').value),env=$('from').hidden||!$('g1').value?'':$('s1').value,to=t==='move'&&$('g2').value?$('s2').value:'',d=$('date').value;
  if(!(a>0))return $('msg').textContent='Enter an amount above zero.';if(!d)return $('msg').textContent='Choose a date.';
@@ -89,20 +91,55 @@ function save(cover){const t=$('type').value,a=value($('amt').value),env=$('from
  const k=d.slice(0,7),old=edit===null?null:db.months[view].entries[edit];
  const have=(calc(k).env[env]||0)+(old&&old.env===env&&old.t!=='move'&&view<=k?old.a:0),over=env&&t!=='move'?a-Math.max(have,0):0;
  if(over>0&&cover===undefined){$('msg').innerHTML=`Over this envelope by ${rs(over)}. <button data-cover="1">Cover from Unallocated</button> <button data-cover="0">Save anyway</button>`;return}
- const m=ensure(k),w=d+'T'+($('time').value||'00:00'),n={w,t,a,acc:$('acc').value,env,to,note:$('memo').value.trim()};
+ const acc=$('acc').value,c=calc(k),was=old&&old.acc===acc&&!['income','open','move'].includes(old.t)?old.a:0,warn=[];
+ if(Math.abs(d.slice(0,4)-NOW.slice(0,4))>1)warn.push('The year is '+d.slice(0,4)+'.');else if(d>day())warn.push('This date is in the future.');
+ if(k<NOW)warn.push('This changes '+mname(k)+' and the balances after it.');
+ if(['spend','bill','invest','transfer'].includes(t)&&c[acc]+was<a)warn.push('There is not enough money in '+acc+'.');
+ if(t==='move'&&(env?c.env[env]||0:c.free)<a)warn.push('This moves more than is there.');
+ if(warn.length&&!confirm(warn.join(' ')+' Save anyway?'))return;
+ try{localStorage.setItem('budget-acc',acc)}catch(e){}
+ if($('q').checked){const name=$('memo').value.trim()||(env?leaf(env):LABEL[t]);db.quick[t+'|'+env+'|'+name]={name,t,env,to,acc,a:$('qa').checked?a:0,u:Date.now()}}
+ const m=ensure(k),w=d+'T'+($('time').value||'00:00'),n={id:uid(),w,t,a,acc:$('acc').value,env,to,note:$('memo').value.trim()};
  for(const x of [env,to])if(x&&!m.envs.includes(x))m.envs.push(x);
  if(old)n.id=old.id;if(old&&k===view)m.entries[edit]=n;else{if(old)db.months[view].entries.splice(edit,1);m.entries.push(n)}
- if(over>0&&cover)m.entries.push({w,t:'move',a:over,env:'',to:env});
+ if(over>0&&cover)m.entries.push({id:uid(),w,t:'move',a:over,env:'',to:env});
  edit=null;persist();$('add').close();render();if(k!==view)alert('Saved in '+mname(k)+'. Open it from the ☰ menu.')}
-function allocate(el){const a=value(el.value);if(!(a>0))return;db.months[view].entries.push({w:view===NOW?day()+'T'+new Date().toTimeString().slice(0,5):view+'-01T00:00',t:'move',a,env:'',to:el.dataset.al});persist();render()}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+function allocate(el){const a=value(el.value);if(!(a>0))return;el.value='';if(a>calc(view).free&&!confirm('This is more than Unallocated. Add anyway?'))return;
+ db.months[view].entries.push({id:uid(),w:view===NOW?day()+'T'+new Date().toTimeString().slice(0,5):view+'-01T00:00',t:'move',a,env:'',to:el.dataset.al});persist();render()}
+const prevKey=()=>keys().filter(k=>k<view).at(-1);
+function info(n,t){let out=0;for(const e of db.months[view].entries)if(e.env===n&&['spend','bill','invest'].includes(e.t))out+=e.a;
+ const left=t.env[n]||0,tot=left+out;
+ if(/reserv/i.test(grp(n)))return `<br><small>Set aside ${rs(tot)} · sent ${rs(out)} · holding ${rs(left)}</small>`;
+ return tot>0||out?`<br><small>Spent ${rs(out)} of ${rs(tot)}</small><br><progress max="${Math.max(tot,1)}" value="${out}" style="width:110px"></progress>`:''}
+function plan(k){const p={};for(const e of db.months[k]?.entries||[])if(e.t==='move'){if(!e.env&&e.to)p[e.to]=(p[e.to]||0)+e.a;if(!e.to&&e.env)p[e.env]=(p[e.env]||0)-e.a}return p}
+function extras(ro){if(ro)return '';const q=Object.entries(db.quick).filter(x=>!x[1].off);
+ let h=q.map(([k,v])=>`<button data-quick="${esc(k)}">⚡ ${esc(v.name)}${v.a?' '+rs(v.a):''}</button> `).join('');
+ if(prevKey())h+='<button class="wide" data-copy>Copy last month’s plan</button><button class="wide" data-review>Review leftovers</button>';return h}
+function quick(k){const v=db.quick[k];if(view!==NOW){view=NOW;render()}openAdd(null);$('type').value=v.t;fields();$('acc').value=v.acc;pick(1,v.env);pick(2,v.to);if(v.a)$('amt').value=v.a/100}
+function copyPlan(){const want=plan(prevKey()),have=plan(view),add=Object.entries(want).map(([n,v])=>[n,v-(have[n]||0)]).filter(x=>x[1]>0),total=add.reduce((s,x)=>s+x[1],0);
+ if(!add.length)return alert('Nothing left to copy.');
+ if(!confirm('Put '+rs(total)+' into envelopes, as last month?'+(total>calc(view).free?' This is more than Unallocated.':'')))return;
+ for(const[n,a]of add){if(!db.months[view].envs.includes(n))db.months[view].envs.push(n);db.months[view].entries.push({id:uid(),w:view+'-01T00:00',t:'move',a,env:'',to:n})}persist();render()}
+function review(){const old=calc(prevKey()).env,now=calc(view).env;
+ $('llist').innerHTML=Object.entries(old).map(([n,v])=>[n,Math.min(v,now[n]||0)]).filter(x=>x[1]>0).map(([n,v])=>`<label class="r"><span>${esc(leaf(n))} ${rs(v)}</span><input type="checkbox" style="width:auto" data-n="${esc(n)}" data-v="${v}"></label>`).join('')||'<p>No leftovers.</p>';$('left').showModal()}
+function more(){const all=keys();$('trend').innerHTML=all.slice(-6).reverse().map(k=>{const s=calc(k).sum,v=x=>s[x]||0;return `<div class="r"><b>${mname(k)}</b><small>In ${rs(v('income'))} · Out ${rs(v('spend')+v('bill'))} · Invested ${rs(v('invest'))} · Saved ${rs(v('income')-v('spend')-v('bill'))}</small></div>`}).join('');
+ $('qlist').innerHTML=Object.entries(db.quick).filter(x=>!x[1].off).map(([k,v])=>row(esc(v.name),`<button data-qoff="${esc(k)}">Remove</button>`)).join('')||'<small>Tick “Save as a quick button” when adding an entry.</small>'}
+let gone,hide;
 document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.open==='menu')more();
+ if(d.addto)allocate(b.parentElement.querySelector('.al'));
+ if(d.quick)quick(d.quick);
+ if(d.qoff){db.quick[d.qoff]={...db.quick[d.qoff],off:true,u:Date.now()};persist();more();render()}
+ if('copy' in d)copyPlan();
+ if('review' in d)review();
  if(d.open)$(d.open).showModal();
  if('close' in d)b.closest('dialog').close();
  if(d.month){view=d.month;unlocked=false;armed=null;$('menu').close();render()}
  if('unlock' in d){unlocked=true;render()}
  if(d.cover)save(d.cover==='1');
  if(d.edit)openAdd(+d.edit);
- if(d.del){const i=+d.del;if(armed===i){db.months[view].entries.splice(i,1);armed=null;persist()}else armed=i;render()}
+ if(d.del){const i=+d.del;if(armed===i){const[x]=db.months[view].entries.splice(i,1);gone={m:view,e:x};$('toast').hidden=false;clearTimeout(hide);hide=setTimeout(()=>$('toast').hidden=true,10000);armed=null;persist()}else armed=i;render()}
  if(d.more){target=d.more;const g=grp(target);$('mname').textContent=leaf(target);$('mg').innerHTML=groups(calc(view).names).map(x=>opt(x)).join('')+opt('__new','Make it its own main envelope');$('mg').value=g;$('mk').innerHTML=KINDS.map((x,i)=>opt(i,x)).join('');$('mk').value=kind(g);$('mmsg').textContent='';$('more').showModal()}
  if(b.id==='newb'){const n=$('nn').value.trim().replace(/:/g,''),g=$('ng').value,id=g&&g!==n?g+': '+n:n,m=db.months[view];if(n&&!m.envs.includes(id)){m.envs.push(id);persist();render()}}});
 $('plus').onclick=()=>openAdd(null);$('save').onclick=()=>save();
@@ -114,7 +151,11 @@ $('ctog').onclick=()=>$('calc').hidden=!$('calc').hidden;
 $('calc').innerHTML=[...'789÷456×123-0.=+','C','⌫'].map(c=>`<button data-k="${c}">${c}</button>`).join('');
 $('calc').onclick=e=>{const k=e.target.dataset.k,f=$('amt');if(!k)return;if(k==='C')f.value='';else if(k==='⌫')f.value=f.value.slice(0,-1);else if(k==='='){const v=value(f.value);if(!isNaN(v))f.value=v/100}else f.value+=k};
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.repeat)return;const el=e.target;if(el.dataset.al){e.preventDefault();allocate(el)}else if(el.closest('#add')&&el.tagName!=='BUTTON'){e.preventDefault();save()}});
-document.addEventListener('change',e=>{if(e.target.dataset.al)allocate(e.target)});
+$('undo').onclick=()=>{if(!gone)return;db.months[gone.m].entries.push({...gone.e,id:uid()});gone=null;$('toast').hidden=true;persist();render()};
+$('lok').onclick=()=>{for(const c of $('llist').querySelectorAll('input:checked'))db.months[view].entries.push({id:uid(),w:view+'-01T00:00',t:'move',a:+c.dataset.v,env:c.dataset.n,to:''});persist();$('left').close();render()};
+$('csv').onclick=()=>{const q=x=>'"'+String(x??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';const rows=[['Month','Date','Type','Amount','Account','Envelope','Moved to','Note']];
+ for(const k of keys())for(const e of db.months[k].entries)rows.push([k,e.w||e.d,LABEL[e.t],e.a/100,e.t==='move'?'':e.acc,e.env,e.to,e.note]);
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'}));a.download='budget-'+day()+'.csv';a.click()};
 let th={h:'28,30%',m:''};try{th=JSON.parse(localStorage.getItem('budget-theme2'))||th}catch(e){}
 const mq=matchMedia('(prefers-color-scheme: dark)');
 function paint(){const r=document.documentElement,[h,s]=th.h.split(',');r.style.setProperty('--h',h);r.style.setProperty('--s',s);r.classList.toggle('dark',th.m?th.m==='dark':mq.matches);
@@ -130,11 +171,12 @@ const copy=x=>JSON.parse(JSON.stringify(x));
 const canon=x=>Array.isArray(x)?'['+x.map(canon)+']':x&&typeof x==='object'?'{'+Object.keys(x).filter(k=>x[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(x[k]))+'}':JSON.stringify(x);
 const body=e=>canon({...e,id:undefined,u:undefined});
 function tidy(d){d.dead??={};d.es??={};d.mu??=0;d.group??={};d.kind??={};d.currency??='₹';
- for(const[m,v]of Object.entries(d.months)){const seen={};for(const e of v.entries){if(!e.id){const b=m+'|'+body(e);seen[b]=(seen[b]||0)+1;e.id=b+'#'+seen[b];e.u=0}}}return d}
+ d.quick??={};const used=new Set(Object.values(d.months).flatMap(v=>v.entries.map(e=>e.id)));for(const[m,v]of Object.entries(d.months))for(const e of v.entries)if(!e.id){const b=m+'|'+body(e);let i=1;while(used.has(b+'#'+i))i++;e.id=b+'#'+i;used.add(e.id);e.u=0}return d}
 function merge(x,y){x=tidy(copy(x));y=tidy(copy(y));
  const newer=y.mu>x.mu?y:x,older=newer===x?y:x,out={months:{},dead:{...x.dead},es:{...x.es},mu:newer.mu,currency:newer.currency,group:{...older.group,...newer.group},kind:{...older.kind,...newer.kind}};
  for(const[k,t]of Object.entries(y.dead))out.dead[k]=Math.max(t,out.dead[k]||0);
  for(const[k,v]of Object.entries(y.es))if(!out.es[k]||v.u>out.es[k].u)out.es[k]=v;
+ out.quick={...x.quick};for(const[k,v]of Object.entries(y.quick))if(!out.quick[k]||v.u>out.quick[k].u)out.quick[k]=v;
  const all=new Map(),envs={};
  for(const d of [x,y])for(const[m,v]of Object.entries(d.months)){envs[m]??=new Set();v.envs.forEach(n=>envs[m].add(n));
   for(const e of v.entries){const o=all.get(e.id);if(!o||(e.u||0)>(o.e.u||0))all.set(e.id,{m,e})}}
@@ -154,11 +196,18 @@ persist=function(){stampChanges();local();prev=copy(db);clearTimeout(timer);time
 const say=t=>$('sstat').textContent=t;
 function take(remote){if($('add').open||$('more').open)return setTimeout(()=>take(remote),1000);
  const m=merge(db,remote);if(canon(m)!==canon(merge(db,db))){db=m;ensure(NOW);armed=null;local();prev=copy(db);$('curr').value=db.currency;render()}}
-async function sync(){if(!ref)return;say('Syncing…');
- try{await firebase.firestore().runTransaction(async tx=>{const snap=await tx.get(ref),r=snap.exists?JSON.parse(snap.data().json):{months:{}},json=JSON.stringify(merge(db,r));
-   if(!snap.exists||canon(merge(r,r))!==canon(JSON.parse(json)))tx.set(ref,{json,at:Date.now()})});
-  const snap=await ref.get();if(snap.exists)take(JSON.parse(snap.data().json));say('Synced as '+user.email)}
- catch(e){say(navigator.onLine?'Sync failed ('+(e.code||e.message)+'). Your entries are safe on this device.':'Offline. Will sync when you reconnect.')}}
+let busy,again;
+async function sync(){if(!ref)return;if(busy){again=true;return}busy=true;say('Syncing…');const me=ref;
+ try{const list=await me.collection('months').get({source:'server'}),ids=[...new Set([...keys(),...list.docs.map(d=>d.id)])];let result;
+  await firebase.firestore().runTransaction(async tx=>{const main=await tx.get(me),data=main.data()||{},r=data.meta?JSON.parse(data.meta):{};r.months={};const have={};
+   for(const k of ids){const d=await tx.get(me.collection('months').doc(k));if(d.exists){have[k]=d.data().json;r.months[k]=JSON.parse(have[k])}}
+   const legacy=data.json?JSON.parse(data.json):null;result=merge(db,legacy?merge(r,legacy):r);
+   const{months,...meta}=result;let changed=!!legacy||!data.meta||canon(meta)!==canon(JSON.parse(data.meta));
+   for(const[k,v]of Object.entries(months))if(!have[k]||canon(JSON.parse(have[k]))!==canon(v)){tx.set(me.collection('months').doc(k),{json:JSON.stringify(v)});changed=true}
+   if(changed)tx.set(me,{meta:JSON.stringify(meta),at:Date.now()})});
+  take(result);say('Synced as '+user.email)}
+ catch(e){say(navigator.onLine?'Sync failed ('+(e.code||e.message)+'). Your entries are safe on this device.':'Offline. Will sync when you reconnect.')}
+ busy=false;if(again){again=false;sync()}}
 if(window.firebase&&!bad){
  firebase.initializeApp({apiKey:"AIzaSyAeEtd3_fLdbINwV7gGoT7RA1ftf05EjZE",authDomain:"my-budget-7d295.firebaseapp.com",projectId:"my-budget-7d295",appId:"1:562579076914:web:35d14dd161b2250e2a892b"});
  const auth=firebase.auth();
@@ -167,7 +216,7 @@ if(window.firebase&&!bad){
   const owner=localStorage.getItem('budget-owner');
   if(owner&&owner!==u.uid){alert('This device holds another account’s entries, so sync was not started.');return auth.signOut()}
   localStorage.setItem('budget-owner',u.uid);ref=firebase.firestore().doc('users/'+u.uid);
-  unsub=ref.onSnapshot(s=>{if(s.exists&&!s.metadata.hasPendingWrites)take(JSON.parse(s.data().json))},()=>say('Cannot reach your online data.'));sync()});
+  let at;unsub=ref.onSnapshot(s=>{if(s.exists&&!s.metadata.hasPendingWrites&&s.data().at!==at){at=s.data().at;sync()}},()=>say('Cannot reach your online data.'));sync()});
  $('sign').onclick=()=>user?auth.signOut():auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>say('Sign-in failed: '+e.code));
  addEventListener('online',sync);
 }else $('sign').onclick=()=>say('Connect to the internet, then reopen the app.');
